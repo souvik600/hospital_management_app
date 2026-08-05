@@ -1,5 +1,5 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:hospital_management_app/models/doctor.dart';
 
 class Appointment {
   final String id;
@@ -54,8 +54,7 @@ class Appointment {
       appointmentDate: parseDate(map['appointmentDate']),
       requestedDate: parseDate(map['requestedDate'] ?? map['appointmentDate']),
       timeSlot: map['timeSlot'] as String? ?? '',
-      requestedTimeSlot:
-      map['requestedTimeSlot'] as String? ?? map['timeSlot'] as String? ?? '',
+      requestedTimeSlot: map['requestedTimeSlot'] as String? ?? map['timeSlot'] as String? ?? '',
       reason: map['reason'] as String? ?? '',
       status: map['status'] as String? ?? 'pending',
       notes: map['notes'] as String?,
@@ -114,6 +113,123 @@ class Appointment {
         approvedAt: approvedAt ?? this.approvedAt,
         approvedBy: approvedBy ?? this.approvedBy,
       );
+
+  // ==================== PRESCRIPTION PERMISSION METHODS ====================
+
+  /// প্রেসক্রিপশন দেওয়ার জন্য সব শর্ত চেক করুন
+  bool canPrescribe(Doctor doctor) {
+    final now = DateTime.now();
+
+    // আজকের Date
+    final today = DateTime(now.year, now.month, now.day);
+
+    // Appointment Date - this.appointmentDate ব্যবহার করুন (class field)
+    final apptDate = DateTime(
+      this.appointmentDate.year,
+      this.appointmentDate.month,
+      this.appointmentDate.day,
+    );
+
+    // ১. আজকের অ্যাপয়েন্টমেন্ট কিনা চেক করুন
+    if (apptDate != today) {
+      return false;
+    }
+
+    // २. Appointment Status চেক করুন
+    if (!['scheduled', 'approved', 'confirmed'].contains(status)) {
+      return false;
+    }
+
+    // ३. Doctor এর Working Hours চেক করুন
+    try {
+      final startParts = doctor.startTime.split(':');
+      final endParts = doctor.endTime.split(':');
+
+      final startTime = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        int.parse(startParts[0]),
+        int.parse(startParts[1]),
+      );
+
+      final endTime = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        int.parse(endParts[0]),
+        int.parse(endParts[1]),
+      );
+
+      // বর্তমান সময় Working Hours এর মধ্যে আছে কিনা
+      return !now.isBefore(startTime) && !now.isAfter(endTime);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /// কেন প্রেসক্রিপশন দেওয়া যাচ্ছে না তার কারণ
+  String getPrescriptionBlockReason(Doctor doctor) {
+    final now = DateTime.now();
+
+    // আজকের Date
+    final today = DateTime(now.year, now.month, now.day);
+    final apptDate = DateTime(
+      this.appointmentDate.year,
+      this.appointmentDate.month,
+      this.appointmentDate.day,
+    );
+
+    // ১. Date চেক
+    if (apptDate != today) {
+      if (apptDate.isBefore(today)) {
+        return 'Cannot prescribe for past appointments';
+      } else {
+        final dateStr = apptDate.toString().split(' ')[0];
+        return 'Can only prescribe on appointment date ($dateStr)';
+      }
+    }
+
+    // २. Status চেক
+    if (!['scheduled', 'approved', 'confirmed'].contains(status)) {
+      return 'Appointment status is $status. Valid statuses: scheduled, approved, confirmed';
+    }
+
+    // ३. Working Hours চেক
+    try {
+      final startParts = doctor.startTime.split(':');
+      final endParts = doctor.endTime.split(':');
+
+      final startTime = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        int.parse(startParts[0]),
+        int.parse(startParts[1]),
+      );
+
+      final endTime = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        int.parse(endParts[0]),
+        int.parse(endParts[1]),
+      );
+
+      if (now.isBefore(startTime)) {
+        return 'Not yet working hours. Start time: ${doctor.startTime}';
+      }
+      if (now.isAfter(endTime)) {
+        return 'Working hours ended. End time: ${doctor.endTime}';
+      }
+    } catch (e) {
+      return 'Error checking working hours: $e';
+    }
+
+    return 'Cannot prescribe at this time';
+  }
+
+  // ==================== STATUS HELPERS ====================
 
   bool get isPending => status == 'pending';
   bool get isApproved => status == 'approved' || status == 'scheduled' || status == 'confirmed';

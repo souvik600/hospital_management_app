@@ -8,7 +8,6 @@ import 'package:hospital_management_app/models/patient.dart';
 import 'package:hospital_management_app/screens/doctor/prescription_screen.dart';
 import 'package:intl/intl.dart';
 import 'package:fl_chart/fl_chart.dart';
-
 import '../../utils/constants.dart';
 
 class DoctorDashboard extends StatefulWidget {
@@ -670,206 +669,251 @@ class _DoctorDashboardState extends State<DoctorDashboard>
     return FutureBuilder<Patient?>(
       future: _databaseService.getPatient(appointment.patientId),
       builder: (context, patientSnapshot) {
-        final patient = patientSnapshot.data;
-        final statusColor = _getStatusColor(appointment.status);
-        final initial =
-        patient?.firstName.isNotEmpty == true
-            ? patient!.firstName[0].toUpperCase()
-            : '?';
+        return FutureBuilder<Doctor?>(
+          future: _databaseService.getDoctor(appointment.doctorId),
+          builder: (context, doctorSnapshot) {
+            final patient = patientSnapshot.data;
+            final doctor = doctorSnapshot.data;
 
-        return Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-                color: statusColor.withValues(alpha: 0.2), width: 0.8),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: InkWell(
-            onTap: () => _viewAppointmentDetails(appointment, patient),
-            borderRadius: BorderRadius.circular(16),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      // Avatar
-                      Container(
-                        width: 50,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              statusColor.withValues(alpha: 0.75),
-                              statusColor
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Center(
-                          child: Text(
-                            initial,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              patient?.fullName ?? 'Loading...',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.textDark,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 3),
-                            Row(
-                              children: [
-                                Icon(Icons.access_time_rounded,
-                                    size: 12,
-                                    color: Colors.grey[500]),
-                                const SizedBox(width: 4),
-                                Text(
-                                  appointment.timeSlot,
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.grey[500]),
-                                ),
-                                if (patient?.age != null) ...[
-                                  const SizedBox(width: 10),
-                                  Icon(Icons.person_outline_rounded,
-                                      size: 12, color: Colors.grey[500]),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    '${patient!.age} yrs',
-                                    style: TextStyle(
-                                        fontSize: 12,
-                                        color: Colors.grey[500]),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          _buildStatusBadge(
-                              _getStatusText(appointment.status),
-                              statusColor),
-                          const SizedBox(height: 4),
-                          _buildPopupMenu(appointment, patient),
-                        ],
-                      ),
-                    ],
+            // Permission চেক করুন
+            final canPrescribe = doctor != null
+                ? appointment.canPrescribe(doctor)
+                : false;
+
+            final statusColor = _getStatusColor(appointment.status);
+            final initial = patient?.firstName.isNotEmpty == true
+                ? patient!.firstName[0].toUpperCase()
+                : '?';
+
+            return Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                    color: statusColor.withValues(alpha: 0.2), width: 0.8),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.04),
+                    blurRadius: 10,
+                    offset: const Offset(0, 2),
                   ),
-                  const SizedBox(height: 10),
-                  Divider(color: Colors.grey.shade100, height: 1),
-                  const SizedBox(height: 10),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.medical_information_outlined,
-                          size: 14, color: Colors.grey[500]),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Reason for Visit',
-                              style: TextStyle(
-                                  fontSize: 10,
-                                  color: Colors.grey[500],
-                                  fontWeight: FontWeight.w500),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              appointment.reason,
-                              style: const TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.textDark),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (appointment.status == 'scheduled') ...[
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () => _viewAppointmentDetails(
-                                appointment, patient),
-                            icon:
-                            const Icon(Icons.info_outline_rounded, size: 15),
-                            label: const Text('Details'),
-                            style: OutlinedButton.styleFrom(
-                              padding:
-                              const EdgeInsets.symmetric(vertical: 8),
-                              side: BorderSide(color: Colors.grey.shade300),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10)),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: patient != null
-                                ? () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => PrescriptionScreen(
-                                  appointment: appointment,
-                                  patient: patient,
-                                ),
-                              ),
-                            )
-                                : null,
-                            icon: const Icon(Icons.play_arrow_rounded,
-                                size: 15),
-                            label: const Text('Start'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF00897B),
-                              padding:
-                              const EdgeInsets.symmetric(vertical: 8),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10)),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
                 ],
               ),
-            ),
-          ),
+              child: InkWell(
+                onTap: () => _viewAppointmentDetails(appointment, patient),
+                borderRadius: BorderRadius.circular(16),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          // Avatar
+                          Container(
+                            width: 50,
+                            height: 50,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  statusColor.withValues(alpha: 0.75),
+                                  statusColor
+                                ],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Center(
+                              child: Text(
+                                initial,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  patient?.fullName ?? 'Loading...',
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.textDark,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 3),
+                                Row(
+                                  children: [
+                                    Icon(Icons.access_time_rounded,
+                                        size: 12, color: Colors.grey[500]),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      appointment.timeSlot,
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.grey[500]),
+                                    ),
+                                    if (patient?.age != null) ...[
+                                      const SizedBox(width: 10),
+                                      Icon(Icons.person_outline_rounded,
+                                          size: 12, color: Colors.grey[500]),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        '${patient!.age} yrs',
+                                        style: TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.grey[500]),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              _buildStatusBadge(
+                                  _getStatusText(appointment.status),
+                                  statusColor),
+                              const SizedBox(height: 4),
+                              if (canPrescribe && appointment.status == 'scheduled')
+                                _buildPopupMenu(appointment, patient)
+                              else
+                                Icon(Icons.lock_outline_rounded,
+                                    size: 18, color: Colors.grey[400]),
+                            ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Divider(color: Colors.grey.shade100, height: 1),
+                      const SizedBox(height: 10),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(Icons.medical_information_outlined,
+                              size: 14, color: Colors.grey[500]),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Reason for Visit',
+                                  style: TextStyle(
+                                      fontSize: 10,
+                                      color: Colors.grey[500],
+                                      fontWeight: FontWeight.w500),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  appointment.reason,
+                                  style: const TextStyle(
+                                      fontSize: 13, color: AppColors.textDark),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (appointment.status == 'scheduled') ...[
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () =>
+                                    _viewAppointmentDetails(appointment, patient),
+                                icon:
+                                const Icon(Icons.info_outline_rounded, size: 15),
+                                label: const Text('Details'),
+                                style: OutlinedButton.styleFrom(
+                                  padding:
+                                  const EdgeInsets.symmetric(vertical: 8),
+                                  side: BorderSide(color: Colors.grey.shade300),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10)),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: ElevatedButton.icon(
+                                onPressed: (patient != null && canPrescribe)
+                                    ? () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => PrescriptionScreen(
+                                      appointment: appointment,
+                                      patient: patient,
+                                    ),
+                                  ),
+                                )
+                                    : null,
+                                icon: const Icon(Icons.play_arrow_rounded,
+                                    size: 15),
+                                label: const Text('Start'),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF00897B),
+                                  disabledBackgroundColor: Colors.grey[300],
+                                  padding:
+                                  const EdgeInsets.symmetric(vertical: 8),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10)),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        // সতর্কতা বার্তা যদি permission না থাকে
+                        if (!canPrescribe)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: Colors.orange.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: Colors.orange.withValues(alpha: 0.3),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.info_rounded,
+                                      size: 14, color: Colors.orange),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      _getPrescriptionBlockReason(
+                                          appointment, doctor),
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.orange[700]),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
         );
       },
     );
@@ -950,6 +994,64 @@ class _DoctorDashboardState extends State<DoctorDashboard>
     );
   }
 
+  // ==================== PRESCRIPTION BLOCK REASON ====================
+  String _getPrescriptionBlockReason(Appointment appointment, Doctor? doctor) {
+    if (doctor == null) {
+      return 'Doctor information not found';
+    }
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final appointmentDate = DateTime(
+      appointment.appointmentDate.year,
+      appointment.appointmentDate.month,
+      appointment.appointmentDate.day,
+    );
+
+    // Check date
+    if (appointmentDate != today) {
+      if (appointmentDate.isBefore(today)) {
+        return 'Cannot prescribe for past appointments';
+      } else {
+        return 'Can only prescribe on appointment date';
+      }
+    }
+
+    // Check status
+    if (!['scheduled', 'approved', 'confirmed'].contains(appointment.status)) {
+      return 'Appointment status is ${appointment.status}';
+    }
+
+    // Check working hours
+    try {
+      final startParts = doctor.startTime.split(':');
+      final endParts = doctor.endTime.split(':');
+
+      final startTime = DateTime(
+        now.year, now.month, now.day,
+        int.parse(startParts[0]),
+        int.parse(startParts[1]),
+      );
+
+      final endTime = DateTime(
+        now.year, now.month, now.day,
+        int.parse(endParts[0]),
+        int.parse(endParts[1]),
+      );
+
+      if (now.isBefore(startTime)) {
+        return 'Not within working hours (starts at ${doctor.startTime})';
+      }
+      if (now.isAfter(endTime)) {
+        return 'Working hours ended (ended at ${doctor.endTime})';
+      }
+    } catch (e) {
+      return 'Working hours configuration error';
+    }
+
+    return 'Cannot start prescription';
+  }
+
   // ==================== APPOINTMENT DETAILS BOTTOM SHEET ====================
   void _viewAppointmentDetails(
       Appointment appointment, Patient? patient) {
@@ -964,239 +1066,240 @@ class _DoctorDashboardState extends State<DoctorDashboard>
         builder: (_, scrollController) {
           final statusColor = _getStatusColor(appointment.status);
           return Container(
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius:
-              BorderRadius.vertical(top: Radius.circular(24)),
-            ),
-            child: Column(
-              children: [
-                // Handle
-                Container(
-                  margin: const EdgeInsets.only(top: 12),
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey[300],
-                    borderRadius: BorderRadius.circular(2),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius:
+                BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: Column(
+                children: [
+                  // Handle
+                  Container(
+                    margin: const EdgeInsets.only(top: 12),
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey[300],
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
-                ),
-                // Header
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 16, 14),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('Appointment Details',
-                                style: TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.textDark)),
-                            Text(
-                              'ID: ${appointment.id.substring(0, 8)}...',
-                              style: TextStyle(
-                                  fontSize: 11, color: Colors.grey[500]),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.close_rounded),
-                        style: IconButton.styleFrom(
-                            backgroundColor: Colors.grey.shade100),
-                      ),
-                    ],
-                  ),
-                ),
-                Divider(color: Colors.grey.shade100, height: 1),
-                Expanded(
-                  child: SingleChildScrollView(
-                    controller: scrollController,
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  // Header
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 16, 14),
+                    child: Row(
                       children: [
-                        // Status badge centered
-                        Center(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 20, vertical: 10),
-                            decoration: BoxDecoration(
-                              color: statusColor.withValues(alpha: 0.08),
-                              borderRadius: BorderRadius.circular(24),
-                              border: Border.all(
-                                  color: statusColor, width: 1.5),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(_getStatusIcon(appointment.status),
-                                    color: statusColor, size: 18),
-                                const SizedBox(width: 8),
-                                Text(
-                                  _getStatusText(appointment.status),
-                                  style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.bold,
-                                      color: statusColor),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 22),
-                        _buildSheetSection(
-                            'Patient Information', Icons.person_rounded),
-                        const SizedBox(height: 12),
-                        _buildDetailCard([
-                          _buildDetailRow('Name',
-                              patient?.fullName ?? '—', Icons.badge_outlined),
-                          _buildDetailRow('Age',
-                              patient != null ? '${patient.age} years' : '—',
-                              Icons.cake_outlined),
-                          _buildDetailRow(
-                              'Gender', patient?.gender ?? '—',
-                              Icons.person_outline_rounded),
-                          _buildDetailRow('Blood Group',
-                              patient?.bloodGroup ?? '—',
-                              Icons.bloodtype_outlined),
-                          _buildDetailRow(
-                              'Phone', patient?.phone ?? '—',
-                              Icons.phone_outlined),
-                        ]),
-                        const SizedBox(height: 22),
-                        _buildSheetSection('Appointment Information',
-                            Icons.calendar_today_rounded),
-                        const SizedBox(height: 12),
-                        _buildDetailCard([
-                          _buildDetailRow(
-                              'Date',
-                              DateFormat('EEEE, MMMM d, yyyy')
-                                  .format(appointment.appointmentDate),
-                              Icons.event_rounded),
-                          _buildDetailRow('Time', appointment.timeSlot,
-                              Icons.access_time_rounded),
-                          _buildDetailRow('Status',
-                              _getStatusText(appointment.status),
-                              Icons.info_outline_rounded,
-                              valueColor: statusColor),
-                        ]),
-                        const SizedBox(height: 22),
-                        _buildSheetSection(
-                            'Medical Information',
-                            Icons.medical_information_outlined),
-                        const SizedBox(height: 12),
-                        _buildInfoBox('Reason for Visit', appointment.reason,
-                            Icons.medical_services_outlined,
-                            const Color(0xFF1976D2)),
-                        if (appointment.notes != null &&
-                            appointment.notes!.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          _buildInfoBox('Additional Notes',
-                              appointment.notes!,
-                              Icons.note_outlined, Colors.orange),
-                        ],
-                        if (patient != null) ...[
-                          const SizedBox(height: 22),
-                          _buildSheetSection(
-                              'Medical History', Icons.history_rounded),
-                          const SizedBox(height: 12),
-                          if (patient.allergies.isNotEmpty)
-                            _buildChipSection(
-                                'Allergies', patient.allergies, Colors.red),
-                          if (patient.chronicConditions.isNotEmpty) ...[
-                            const SizedBox(height: 12),
-                            _buildChipSection('Chronic Conditions',
-                                patient.chronicConditions, Colors.orange),
-                          ],
-                        ],
-                        const SizedBox(height: 28),
-                        if (appointment.status == 'scheduled') ...[
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton.icon(
-                              onPressed: patient != null
-                                  ? () {
-                                Navigator.pop(context);
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => PrescriptionScreen(
-                                      appointment: appointment,
-                                      patient: patient,
-                                    ),
-                                  ),
-                                );
-                              }
-                                  : null,
-                              icon: const Icon(Icons.play_arrow_rounded),
-                              label: const Text('Start Consultation'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF00897B),
-                                padding: const EdgeInsets.symmetric(
-                                    vertical: 14),
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12)),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: () {
-                                    Navigator.pop(context);
-                                    _showRescheduleDialog(appointment);
-                                  },
-                                  icon: const Icon(
-                                      Icons.edit_calendar_rounded,
-                                      size: 16),
-                                  label: const Text('Reschedule'),
-                                  style: OutlinedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 12),
-                                    shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                        BorderRadius.circular(12)),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: () {
-                                    Navigator.pop(context);
-                                    _cancelAppointment(appointment);
-                                  },
-                                  icon: const Icon(
-                                      Icons.cancel_outlined, size: 16),
-                                  label: const Text('Cancel'),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: Colors.red,
-                                    side: const BorderSide(
-                                        color: Colors.red, width: 0.8),
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 12),
-                                    shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                        BorderRadius.circular(12)),
-                                  ),
-                                ),
+                              const Text('Appointment Details',
+                                  style: TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.textDark)),
+                              Text(
+                                'ID: ${appointment.id.substring(0, 8)}...',
+                                style: TextStyle(
+                                    fontSize: 11, color: Colors.grey[500]),
                               ),
                             ],
                           ),
-                        ],
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(Icons.close_rounded),
+                          style: IconButton.styleFrom(
+                              backgroundColor: Colors.grey.shade100),
+                        ),
                       ],
                     ),
                   ),
-                ),
-              ],
-            ),
+                  Divider(color: Colors.grey.shade100, height: 1),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      controller: scrollController,
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Status badge centered
+                          Center(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 20, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: statusColor.withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(24),
+                                border: Border.all(
+                                    color: statusColor, width: 1.5),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(_getStatusIcon(appointment.status),
+                                      color: statusColor, size: 18),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    _getStatusText(appointment.status),
+                                    style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.bold,
+                                        color: statusColor),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+
+                          const SizedBox(height: 22),
+                          _buildSheetSection(
+                              'Patient Information', Icons.person_rounded),
+                          const SizedBox(height: 12),
+                          _buildDetailCard([
+                            _buildDetailRow('Name',
+                                patient?.fullName ?? '—', Icons.badge_outlined),
+                            _buildDetailRow('Age',
+                                patient != null ? '${patient.age} years' : '—',
+                                Icons.cake_outlined),
+                            _buildDetailRow(
+                                'Gender', patient?.gender ?? '—',
+                                Icons.person_outline_rounded),
+                            _buildDetailRow('Blood Group',
+                                patient?.bloodGroup ?? '—',
+                                Icons.bloodtype_outlined),
+                            _buildDetailRow(
+                                'Phone', patient?.phone ?? '—',
+                                Icons.phone_outlined),
+                          ]),
+                          const SizedBox(height: 22),
+                          _buildSheetSection('Appointment Information',
+                              Icons.calendar_today_rounded),
+                          const SizedBox(height: 12),
+                          _buildDetailCard([
+                            _buildDetailRow(
+                                'Date',
+                                DateFormat('EEEE, MMMM d, yyyy')
+                                    .format(appointment.appointmentDate),
+                                Icons.event_rounded),
+                            _buildDetailRow('Time', appointment.timeSlot,
+                                Icons.access_time_rounded),
+                            _buildDetailRow('Status',
+                                _getStatusText(appointment.status),
+                                Icons.info_outline_rounded,
+                                valueColor: statusColor),
+                          ]),
+                          const SizedBox(height: 22),
+                          _buildSheetSection(
+                              'Medical Information',
+                              Icons.medical_information_outlined),
+                          const SizedBox(height: 12),
+                          _buildInfoBox('Reason for Visit', appointment.reason,
+                              Icons.medical_services_outlined,
+                              const Color(0xFF1976D2)),
+                          if (appointment.notes != null &&
+                              appointment.notes!.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            _buildInfoBox('Additional Notes',
+                                appointment.notes!,
+                                Icons.note_outlined, Colors.orange),
+                          ],
+                          if (patient != null) ...[
+                            const SizedBox(height: 22),
+                            _buildSheetSection(
+                                'Medical History', Icons.history_rounded),
+                            const SizedBox(height: 12),
+                            if (patient.allergies.isNotEmpty)
+                              _buildChipSection(
+                                  'Allergies', patient.allergies, Colors.red),
+                            if (patient.chronicConditions.isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              _buildChipSection('Chronic Conditions',
+                                  patient.chronicConditions, Colors.orange),
+                            ],
+                          ],
+                          const SizedBox(height: 28),
+                          if (appointment.status == 'scheduled') ...[
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                onPressed: patient != null
+                                    ? () {
+                                  Navigator.pop(context);
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => PrescriptionScreen(
+                                        appointment: appointment,
+                                        patient: patient,
+                                      ),
+                                    ),
+                                  );
+                                }
+                                    : null,
+                                icon: const Icon(Icons.play_arrow_rounded),
+                                label: const Text('Start Consultation'),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF00897B),
+                                  padding: const EdgeInsets.symmetric(
+                                      vertical: 14),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12)),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () {
+                                      Navigator.pop(context);
+                                      _showRescheduleDialog(appointment);
+                                    },
+                                    icon: const Icon(
+                                        Icons.edit_calendar_rounded,
+                                        size: 16),
+                                    label: const Text('Reschedule'),
+                                    style: OutlinedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 12),
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                          BorderRadius.circular(12)),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: () {
+                                      Navigator.pop(context);
+                                      _cancelAppointment(appointment);
+                                    },
+                                    icon: const Icon(
+                                        Icons.cancel_outlined, size: 16),
+                                    label: const Text('Cancel'),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: Colors.red,
+                                      side: const BorderSide(
+                                          color: Colors.red, width: 0.8),
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 12),
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                          BorderRadius.circular(12)),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              )
           );
         },
       ),
@@ -1435,100 +1538,122 @@ class _DoctorDashboardState extends State<DoctorDashboard>
             return FutureBuilder<Patient?>(
               future: _databaseService.getPatient(apt.patientId),
               builder: (_, patientSnap) {
-                final patient = patientSnap.data;
-                final statusColor = _getStatusColor(apt.status);
-                final initial =
-                patient?.firstName.isNotEmpty == true
-                    ? patient!.firstName[0].toUpperCase()
-                    : '?';
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.grey.shade100),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.03),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 6),
-                    leading: Container(
-                      width: 44,
-                      height: 44,
+                return FutureBuilder<Doctor?>(
+                  future: _databaseService.getDoctor(apt.doctorId),
+                  builder: (_, doctorSnap) {
+                    final patient = patientSnap.data;
+                    final doctor = doctorSnap.data;
+                    final statusColor = _getStatusColor(apt.status);
+                    final initial = patient?.firstName.isNotEmpty == true
+                        ? patient!.firstName[0].toUpperCase()
+                        : '?';
+
+                    // ============ PERMISSION CHECK ============
+                    final canPrescribe = doctor != null && apt.canPrescribe(doctor);
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 10),
                       decoration: BoxDecoration(
-                        color: statusColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: Colors.grey.shade100),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.03),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
-                      child: Center(
-                        child: Text(
-                          initial,
-                          style: TextStyle(
-                            color: statusColor,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 6),
+                        leading: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: statusColor.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Center(
+                            child: Text(
+                              initial,
+                              style: TextStyle(
+                                color: statusColor,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 18,
+                              ),
+                            ),
+                          ),
+                        ),
+                        title: Text(
+                          patient?.fullName ?? 'Loading...',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 14),
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 3),
+                            Row(
+                              children: [
+                                Icon(Icons.calendar_today_rounded,
+                                    size: 11, color: Colors.grey[500]),
+                                const SizedBox(width: 4),
+                                Text(
+                                  DateFormat('MMM d, y')
+                                      .format(apt.appointmentDate),
+                                  style: TextStyle(
+                                      fontSize: 11, color: Colors.grey[500]),
+                                ),
+                                const SizedBox(width: 8),
+                                Icon(Icons.access_time_rounded,
+                                    size: 11, color: Colors.grey[500]),
+                                const SizedBox(width: 4),
+                                Text(apt.timeSlot,
+                                    style: TextStyle(
+                                        fontSize: 11, color: Colors.grey[500])),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              apt.reason,
+                              style: TextStyle(
+                                  fontSize: 11, color: Colors.grey[500]),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                        trailing: type == 'past'
+                            ? _buildStatusBadge(apt.status, statusColor)
+                            : (patient != null && canPrescribe)
+                            ? IconButton(
+                          icon: const Icon(
+                              Icons.arrow_forward_rounded,
+                              color: Color(0xFF00897B)),
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => PrescriptionScreen(
+                                  appointment: apt,
+                                  patient: patient),
+                            ),
+                          ),
+                        )
+                            : Tooltip(
+                          message: doctor != null
+                              ? apt.getPrescriptionBlockReason(doctor)
+                              : 'Doctor info not found',
+                          child: Icon(
+                            Icons.lock_outline_rounded,
+                            size: 20,
+                            color: Colors.grey[400],
                           ),
                         ),
                       ),
-                    ),
-                    title: Text(
-                      patient?.fullName ?? 'Loading...',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 14),
-                    ),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 3),
-                        Row(
-                          children: [
-                            Icon(Icons.calendar_today_rounded,
-                                size: 11, color: Colors.grey[500]),
-                            const SizedBox(width: 4),
-                            Text(
-                              DateFormat('MMM d, y')
-                                  .format(apt.appointmentDate),
-                              style: TextStyle(
-                                  fontSize: 11, color: Colors.grey[500]),
-                            ),
-                            const SizedBox(width: 8),
-                            Icon(Icons.access_time_rounded,
-                                size: 11, color: Colors.grey[500]),
-                            const SizedBox(width: 4),
-                            Text(apt.timeSlot,
-                                style: TextStyle(
-                                    fontSize: 11, color: Colors.grey[500])),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          apt.reason,
-                          style: TextStyle(
-                              fontSize: 11, color: Colors.grey[500]),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                    trailing: type != 'past' && patient != null
-                        ? IconButton(
-                      icon: const Icon(Icons.arrow_forward_rounded,
-                          color: Color(0xFF00897B)),
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => PrescriptionScreen(
-                              appointment: apt, patient: patient),
-                        ),
-                      ),
-                    )
-                        : _buildStatusBadge(apt.status, statusColor),
-                  ),
+                    );
+                  },
                 );
               },
             );
